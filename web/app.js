@@ -107,14 +107,20 @@ async function loadProjects() {
       const wasBuilding = state.current.notes.state === "building";
       state.current = { ...state.current, ...s };
       renderHeader();
-      if (wasBuilding || s.notes.state === "building") renderBody();
+      if (wasBuilding || s.notes.state === "building") renderBody({ messages: false });
     } catch {
       /* next tick */
     }
   }
 }
 
+// Polls call these every few seconds: they rebuild only when what they show changed,
+// since a rebuild restarts animations (message rise-in, pulsing dots) and the UI blinks.
+let projectsKey = null;
 function renderProjects() {
+  const key = JSON.stringify([state.current?.id, state.projects.map((p) => [p.id, p.name, statusClass(p), gone(p), p.root, p.checkout?.path])]);
+  if (key === projectsKey) return;
+  projectsKey = key;
   const nav = $("projects");
   nav.innerHTML = "";
   if (!state.projects.length) {
@@ -264,11 +270,14 @@ $("btn-wt").onclick = () => {
   ], { search: p.worktrees.length > 6 && "Search worktrees" });
 };
 
-function renderBody() {
+let cardKey = null;
+/** `messages: false` (polls) re-renders the chat only when it comes back into view. */
+function renderBody({ messages = true } = {}) {
   const p = state.current;
   const n = p.notes;
   const card = $("build-card");
   if (gone(p)) {
+    cardKey = null;
     card.hidden = false;
     $("messages").hidden = true;
     card.innerHTML = "";
@@ -277,9 +286,11 @@ function renderBody() {
   }
   let showCard = n.state === "building" || (!n.ready && !state.transcript.length);
   if (n.state === "building" && state.transcript.length) showCard = false;
+  const chatWasHidden = $("messages").hidden;
   card.hidden = !showCard;
   $("messages").hidden = showCard;
-  if (showCard) {
+  const key = showCard ? JSON.stringify([p.id, n.state, n.error, p.build]) : null;
+  if (showCard && key !== cardKey) {
     card.innerHTML = "";
     if (n.state === "building") {
       const b = p.build || { phase: "planning", done: 0, total: 0 };
@@ -302,7 +313,8 @@ function renderBody() {
       );
     }
   }
-  renderMessages();
+  cardKey = key;
+  if (messages || (chatWasHidden && !showCard)) renderMessages();
 }
 
 const EXAMPLES = ["How does it all fit together?", "What are the main parts?", "Where should I start reading?"];
@@ -592,10 +604,10 @@ function pollBuild() {
       renderHeader();
       renderProjects();
       if (s.notes.state === "building") {
-        if (!state.streaming) renderBody();
+        if (!state.streaming) renderBody({ messages: false });
         pollBuild();
       } else if (wasBuilding) {
-        if (!state.streaming) renderBody();
+        if (!state.streaming) renderBody({ messages: false });
         toast(s.notes.state === "ready" ? "Notes are ready" : "Scan failed", 4000);
         if (!$("drawer").hidden && memTab === NOTES_TAB) loadNotesView();
       }
