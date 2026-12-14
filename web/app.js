@@ -163,7 +163,7 @@ async function selectFromHash() {
   }
   clearAttachments();
   render();
-  if (state.current && !$("drawer").hidden) loadMemory();
+  if (state.current && !$("drawer").hidden) loadMemory().then(() => memTab === NOTES_TAB && loadNotesView());
   if (state.current?.notes.state === "building") pollBuild();
 }
 
@@ -577,6 +577,7 @@ $("btn-rescan").onclick = () =>
     { header: "Notes" },
     { icon: "refresh", label: "Refresh notes", sub: "Only the parts that changed", onClick: () => rescan_(false) },
     { icon: "layers", label: "Full rebuild", sub: "Re-read the whole codebase", onClick: () => rescan_(true) },
+    { icon: "book", label: "View notes", sub: "What tutor knows, read-only", onClick: () => setDrawer(true, NOTES_TAB) },
   ]);
 
 let buildTimer;
@@ -596,6 +597,7 @@ function pollBuild() {
       } else if (wasBuilding) {
         if (!state.streaming) renderBody();
         toast(s.notes.state === "ready" ? "Notes are ready" : "Scan failed", 4000);
+        if (!$("drawer").hidden && memTab === NOTES_TAB) loadNotesView();
       }
     } catch {
       pollBuild();
@@ -615,18 +617,61 @@ const MEM_HINTS = {
   "mem-project-facts": "Things that are true about this codebase. Tutor trusts these over its notes. Max 40 lines.",
   "mem-global-rules": "How tutor should talk in every project. Project rules win when they clash. Max 30 lines.",
 };
+const NOTES_TAB = "notes-view";
 let memTab = "mem-project-rules";
 
 function showMemTab(id) {
   memTab = id;
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.mem === id));
   for (const [mid] of MEM) $(mid).hidden = mid !== id;
+  const notes = id === NOTES_TAB;
+  $(NOTES_TAB).hidden = !notes;
+  $("mem-save").hidden = notes;
+  if (notes) {
+    $("mem-hint").textContent = state.current
+      ? "What tutor has learned about this codebase. Read-only: refreshing the notes rewrites them. To correct something, add it to Project facts."
+      : "Open a project to see its notes.";
+    loadNotesView();
+    return;
+  }
   $("mem-hint").textContent = $(id).disabled ? "Open a project to edit its rules and facts." : MEM_HINTS[id];
   $(id).focus();
 }
 
 function markDirty() {
-  for (const t of document.querySelectorAll(".tab")) t.classList.toggle("dirty", $(t.dataset.mem).value !== (memBase[t.dataset.mem] ?? ""));
+  for (const [id] of MEM) document.querySelector(`.tab[data-mem="${id}"]`).classList.toggle("dirty", $(id).value !== (memBase[id] ?? ""));
+}
+
+/** Notes are short lines with "Label:" section lines and "- " bullets: make the labels stand out. */
+const noteMd = (text) => md(text.replace(/^([A-Z][A-Za-z ]{0,30}):[ \t]*$/gm, "\n**$1**\n"));
+
+function noteBlock(title, slug, text, open) {
+  const d = el("details", "note");
+  d.open = open;
+  const s = el("summary", "", esc(title));
+  if (slug) s.append(el("span", "slug", esc(slug)));
+  d.append(s, el("div", "body", noteMd(text)));
+  return d;
+}
+
+let notesLoad = 0; // only the latest load may fill the view
+async function loadNotesView() {
+  const box = $(NOTES_TAB);
+  const mine = ++notesLoad;
+  box.replaceChildren();
+  if (!state.current) return;
+  try {
+    const { overview, areas } = await api(projUrl("/notes"));
+    if (mine !== notesLoad) return;
+    if (!overview && !areas.length) {
+      box.append(el("p", "empty", "No notes yet. Build them from the refresh button in the top bar."));
+      return;
+    }
+    if (overview) box.append(noteBlock("Overview", "", overview, true));
+    for (const a of areas) box.append(noteBlock(a.title, a.slug, a.text, false));
+  } catch (err) {
+    if (mine === notesLoad) box.append(el("p", "empty", esc(err.message)));
+  }
 }
 for (const t of document.querySelectorAll(".tab")) t.onclick = () => showMemTab(t.dataset.mem);
 for (const [id] of MEM) $(id).addEventListener("input", markDirty);
@@ -666,10 +711,10 @@ async function saveMemory() {
   }
 }
 
-function setDrawer(open) {
+function setDrawer(open, tab = memTab) {
   $("drawer").hidden = $("drawer-backdrop").hidden = !open;
   $("btn-rules").classList.toggle("on", open);
-  if (open) loadMemory().then(() => showMemTab(state.current ? memTab : "mem-global-rules"));
+  if (open) loadMemory().then(() => showMemTab(state.current ? tab : "mem-global-rules"));
 }
 
 // ---------- theme ----------

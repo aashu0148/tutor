@@ -42,7 +42,7 @@
         <div class="actions">
           <button class="icon-btn" id="btn-new" data-icon="newChat" type="button" aria-label="New chat" title="New chat" hidden></button>
           <button class="icon-btn" id="btn-rescan" data-icon="refresh" type="button" aria-label="Refresh notes" title="Refresh notes" hidden></button>
-          <button class="icon-btn" id="btn-rules" data-icon="book" type="button" aria-label="Rules & memory" title="Rules & memory"></button>
+          <button class="icon-btn" id="btn-rules" data-icon="book" type="button" aria-label="Rules, memory & notes" title="Rules, memory & notes"></button>
           <button class="icon-btn" id="btn-theme" type="button" aria-label="Theme" title="Theme"></button>
         </div>
       </header>
@@ -85,19 +85,21 @@
   <div class="backdrop" id="drawer-backdrop" hidden></div>
   <aside id="drawer" class="drawer" hidden aria-label="Rules and memory">
     <div class="drawer-head">
-      <h2>Rules &amp; memory</h2>
+      <h2>Rules, memory &amp; notes</h2>
       <button class="icon-btn" id="drawer-close" data-icon="x" type="button" aria-label="Close" title="Close (Esc)"></button>
     </div>
     <div class="tabs" role="tablist" aria-label="Memory files">
       <button class="tab" role="tab" type="button" data-mem="mem-project-rules" title="How tutor talks and explains in this project">Project rules</button>
       <button class="tab" role="tab" type="button" data-mem="mem-project-facts" title="Things that are true about this codebase; trusted over the notes">Project facts</button>
       <button class="tab" role="tab" type="button" data-mem="mem-global-rules" title="How tutor talks in every project; project rules win when they clash">Global rules</button>
+      <button class="tab" role="tab" type="button" data-mem="notes-view" title="What tutor has learned about this codebase (read-only)">Notes</button>
     </div>
     <p class="drawer-hint" id="mem-hint"></p>
     <div class="mem-editors">
       <textarea id="mem-project-rules" aria-label="Project rules" placeholder="- e.g. explain with examples from the checkout flow" hidden></textarea>
       <textarea id="mem-project-facts" aria-label="Project facts" placeholder="- e.g. refunds always go through the ledger service" hidden></textarea>
       <textarea id="mem-global-rules" aria-label="Global rules" placeholder="- e.g. keep answers to two sentences" hidden></textarea>
+      <div id="notes-view" class="notes-view" aria-label="Notes" hidden></div>
     </div>
     <div class="drawer-foot">
       <span id="mem-status" class="muted"></span>

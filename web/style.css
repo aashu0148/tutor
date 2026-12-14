@@ -380,6 +380,19 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 }
 .drawer textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .drawer textarea:disabled { opacity: 0.5; }
+.notes-view { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.notes-view .empty { color: var(--muted); font-size: 14px; margin: 24px 0; text-align: center; }
+.note { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.note > summary {
+  list-style: none; cursor: pointer; padding: 10px 14px; display: flex; align-items: baseline; gap: 8px;
+  font-size: 14px; font-weight: 600; border-radius: 12px;
+}
+.note > summary::-webkit-details-marker { display: none; }
+.note > summary::before { content: "›"; color: var(--faint); transition: transform 0.15s; display: inline-block; width: 10px; }
+.note[open] > summary::before { transform: rotate(90deg); }
+.note > summary:hover { background: var(--hover); }
+.note .slug { color: var(--faint); font: 12px var(--mono); margin-left: auto; }
+.note .body { padding: 2px 16px 12px 32px; font-size: 13.5px; line-height: 1.6; }
 .drawer-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 20px; gap: 10px; }
 
 /* ---------- tooltip ---------- */

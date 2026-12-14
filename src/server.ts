@@ -4,7 +4,7 @@ import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseImages, type ImageInput } from "./images.ts";
 import { MemoryConflictError, readMemory, writeMemory, type MemoryKind, type MemoryScope } from "./memory.ts";
-import { buildProgress, loadMeta, notesReady, startBuild, staleness } from "./notes.ts";
+import { buildProgress, loadMeta, loadNotes, notesReady, startBuild, staleness } from "./notes.ts";
 import { ensureExcluded, initProjectDir, resolveRepo } from "./paths.ts";
 import { addProject, checkoutOf, getProject, homeCheckout, listProjects, removeProject, tutorDirOf, worktreesOf, type Checkout, type Project } from "./registry.ts";
 import { closeAll, dropSessions, getSession, openSession, peekSession, sessionsOf } from "./session.ts";
@@ -219,6 +219,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       removeProject(p.id);
       return json(res, 200, { ok: true });
     }
+    if (action === "notes" && method === "GET") return json(res, 200, loadNotes(p));
     if (action === "open" && method === "POST") {
       const c = checkoutFor(p, url, false);
       const s = openSession(c);
