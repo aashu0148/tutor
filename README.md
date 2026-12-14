@@ -36,7 +36,7 @@ To keep the server always running, install it as a login item: `./service.sh ins
 ## Where things are kept
 
 - `<repo>/.tutor/`: notes, project rules and facts. Hidden from git via `.git/info/exclude` (nothing is added to `.gitignore`).
-- Worktrees: every worktree of a repo shares one copy (the main checkout's, or `<repo.git>/tutor/` for a bare repo), so nothing is lost when a worktree is deleted. Each worktree gets its own chat, which reads that worktree's code; pick it in the web app or run `tutor` inside it.
+- Worktrees: every worktree of a repo shares one copy (the main checkout's, or `<repo.git>/tutor/` for a bare repo), so nothing is lost when a worktree is deleted. Notes are always built from the main checkout (for a bare repo, the worktree on its default branch), whichever worktree you rescan from. Each worktree gets its own chat, which reads that worktree's code; pick it in the web app or run `tutor` inside it.
 - `~/.tutor/`: list of repos, global rules, server log.
 
 ## Settings

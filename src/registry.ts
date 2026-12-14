@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { listWorktrees, repoName, type RepoPaths, type Worktree } from "./paths.ts";
-import { readJson, shortHash, slugify, tutorHome, writeAtomic } from "./util.ts";
+import { git, readJson, shortHash, slugify, tutorHome, writeAtomic } from "./util.ts";
 
 /** One repo. Every worktree of it shares this entry, its notes and its memory. */
 export interface Project {
@@ -72,11 +72,26 @@ export function worktreesOf(p: Project): Worktree[] {
   }
 }
 
+/** The branch a bare repo's HEAD names (its default branch), if any. */
+function defaultBranch(p: Project): string | undefined {
+  try {
+    return git(p.root, ["symbolic-ref", "--short", "HEAD"]);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * The checkout to work in: the worktree at `dir` if it still exists, else the
- * main checkout (or a bare repo's first worktree). Undefined if none is left.
+ * The repo's home checkout: the main one, or for a bare repo the worktree on
+ * its default branch (else any). The shared notes are always built from here.
  */
-export function checkoutOf(p: Project, dir?: string, worktrees = worktreesOf(p)): Checkout | undefined {
-  const w = (dir && worktrees.find((x) => x.path === dir)) || worktrees.find((x) => x.main) || worktrees[0];
+export function homeCheckout(p: Project, worktrees = worktreesOf(p)): Checkout | undefined {
+  const w = worktrees.find((x) => x.main) ?? (p.bare ? worktrees.find((x) => x.branch === defaultBranch(p)) : undefined) ?? worktrees[0];
   return w && { ...p, dir: w.path, branch: w.branch };
+}
+
+/** The checkout to work in: the worktree at `dir` if it still exists, else the home checkout. Undefined if none is left. */
+export function checkoutOf(p: Project, dir?: string, worktrees = worktreesOf(p)): Checkout | undefined {
+  const w = dir ? worktrees.find((x) => x.path === dir) : undefined;
+  return w ? { ...p, dir: w.path, branch: w.branch } : homeCheckout(p, worktrees);
 }

@@ -6,7 +6,7 @@ import { parseImages, type ImageInput } from "./images.ts";
 import { MemoryConflictError, readMemory, writeMemory, type MemoryKind, type MemoryScope } from "./memory.ts";
 import { buildProgress, loadMeta, notesReady, startBuild, staleness } from "./notes.ts";
 import { ensureExcluded, initProjectDir, resolveRepo } from "./paths.ts";
-import { addProject, checkoutOf, getProject, listProjects, removeProject, tutorDirOf, worktreesOf, type Checkout, type Project } from "./registry.ts";
+import { addProject, checkoutOf, getProject, homeCheckout, listProjects, removeProject, tutorDirOf, worktreesOf, type Checkout, type Project } from "./registry.ts";
 import { closeAll, dropSessions, getSession, openSession, peekSession, sessionsOf } from "./session.ts";
 import { serverPort, tutorHome, VERSION, writeAtomic } from "./util.ts";
 
@@ -72,12 +72,17 @@ function checkoutFor(p: Project, url: URL, strict: boolean): Checkout {
   return c;
 }
 
-/** A project's status as seen from one checkout (staleness and the chat session are per worktree). */
+/**
+ * A project's status as seen from one checkout (its chat session is per worktree).
+ * Staleness is measured on the home checkout: that is what the notes describe,
+ * and what Refresh rebuilds from, so a feature branch never shows them as behind.
+ */
 async function projectStatus(p: Project, wt?: string) {
   const worktrees = worktreesOf(p);
   const c = checkoutOf(p, wt, worktrees);
+  const home = homeCheckout(p, worktrees);
   const meta = loadMeta(tutorDirOf(p));
-  const s = c ? await staleness(c) : undefined;
+  const s = home ? await staleness(home) : undefined;
   const session = c && peekSession(c);
   const state = s?.state ?? meta.status;
   return {
@@ -226,11 +231,13 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     }
     if (action === "rescan" && method === "POST") {
       const body = await readBody(req);
-      const c = checkoutFor(p, url, true);
+      // Notes are shared by every worktree, so they are always built from the home
+      // checkout: one feature branch's changes never replace what the others read.
+      const home = homeCheckout(p);
+      if (!home) throw new HttpError(410, `${p.name} has no checkout left at ${p.root}.`);
       initProjectDir(tutorDirOf(p));
-      // Notes are shared, so every worktree's open chat picks up the new ones.
-      startBuild(c, { full: Boolean(body.full) }, () => sessionsOf(p.id).forEach((s) => s.refreshAfterNotes()));
-      return json(res, 200, await projectStatus(p, c.dir));
+      startBuild(home, { full: Boolean(body.full) }, () => sessionsOf(p.id).forEach((s) => s.refreshAfterNotes()));
+      return json(res, 200, await projectStatus(p, url.searchParams.get("wt") || undefined));
     }
     if (action === "feedback" && method === "POST") {
       const c = checkoutFor(p, url, true);

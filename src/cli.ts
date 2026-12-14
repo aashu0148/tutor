@@ -85,7 +85,7 @@ async function cmdRescan(full: boolean): Promise<void> {
   const repo = resolveRepo(process.cwd());
   await ensureServer();
   const p = await api("/api/projects", { method: "POST", body: { path: repo.root ?? repo.home } });
-  // Rebuild from the worktree the user is in; the notes stay shared by all of them.
+  // The server always builds from the main checkout; wt only picks which status to show.
   const wt = p.checkout ? `?wt=${encodeURIComponent(p.checkout.path)}` : "";
   await api(`/api/projects/${encodeURIComponent(p.id)}/rescan${wt}`, { method: "POST", body: { full } });
   let last = "";

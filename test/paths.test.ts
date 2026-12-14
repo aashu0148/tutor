@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXCLUDE_LINE, ensureExcluded, initProjectDir, listWorktrees, repoName, resolveRepo } from "../src/paths.ts";
-import { addProject, checkoutOf, listProjects, removeProject, tutorDirOf, worktreesOf } from "../src/registry.ts";
+import { addProject, checkoutOf, homeCheckout, listProjects, removeProject, tutorDirOf, worktreesOf } from "../src/registry.ts";
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
@@ -107,4 +107,20 @@ test("registry is idempotent and removable", () => {
   assert.match(a.id, /^my-app-[0-9a-f]{6}$/);
   assert.equal(removeProject(a.id), true);
   assert.equal(listProjects().length, 0);
+});
+
+test("notes home: a bare repo builds from the worktree on its default branch, not the latest one used", () => {
+  process.env.TUTOR_HOME = mkdtempSync(join(tmpdir(), "tutor-home-"));
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tutor-bare-")));
+  const src = tempRepo();
+  const bareDir = join(base, "app.git");
+  sh(base, "clone", "-q", "--bare", src, bareDir);
+  const def = sh(bareDir, "symbolic-ref", "--short", "HEAD");
+  sh(bareDir, "worktree", "add", "-q", join(base, "def"), def);
+  sh(bareDir, "worktree", "add", "-q", "-b", "feat/y", join(base, "feat"));
+  sh(join(base, "feat"), "commit", "-q", "--allow-empty", "-m", "newer activity");
+  const p = addProject(resolveRepo(join(base, "feat")));
+  assert.equal(homeCheckout(p)?.dir, join(base, "def"));
+  assert.equal(checkoutOf(p)?.dir, join(base, "def"));
+  assert.equal(checkoutOf(p, join(base, "feat"))?.branch, "feat/y");
 });

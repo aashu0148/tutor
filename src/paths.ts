@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { ensureDir, git, readText, writeAtomic } from "./util.ts";
 
@@ -30,6 +30,8 @@ export interface Worktree {
   head: string;
   /** The main checkout (never true in a bare repo). */
   main: boolean;
+  /** Last git activity in it (commit, checkout, stage), in ms; 0 when unknown. */
+  active: number;
 }
 
 const real = (p: string) => {
@@ -61,9 +63,26 @@ export function listWorktrees(repoDir: string): { bare: boolean; worktrees: Work
       branch: ref ? ref.replace(/^refs\/heads\//, "") : null,
       head: (get("HEAD") ?? "").slice(0, 7),
       main: i === 0,
+      active: lastActivity(path),
     });
   });
+  // Main checkout first, then the most recently used.
+  worktrees.sort((a, b) => Number(b.main) - Number(a.main) || b.active - a.active);
   return { bare, worktrees };
+}
+
+/** Newest change to a checkout's own git state: its reflog, HEAD or index. */
+function lastActivity(path: string): number {
+  // A linked worktree's ".git" is a file naming its private git dir.
+  const link = readText(join(path, ".git")).match(/^gitdir: (.+)$/m)?.[1].trim();
+  const gitDir = link ? resolve(path, link) : join(path, ".git");
+  let newest = 0;
+  for (const f of ["logs/HEAD", "HEAD", "index"]) {
+    try {
+      newest = Math.max(newest, statSync(join(gitDir, f)).mtimeMs);
+    } catch {}
+  }
+  return newest;
 }
 
 export function resolveRepo(start: string): RepoPaths {

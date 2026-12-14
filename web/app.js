@@ -255,13 +255,13 @@ $("btn-wt").onclick = () => {
     ...p.worktrees.map((w) => ({
       icon: "branch",
       label: worktreeName(w),
-      sub: w.path.split("/").slice(-2).join("/"),
+      sub: w.path.split("/").slice(-4).join("/"),
       checked: w.path === p.checkout?.path,
       onClick: () => {
         if (w.path !== p.checkout?.path) location.hash = hashFor(p.id, w.main ? null : w.path);
       },
     })),
-  ]);
+  ], { search: p.worktrees.length > 6 && "Search worktrees" });
 };
 
 function renderBody() {

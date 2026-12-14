@@ -127,26 +127,42 @@ let closeOpenMenu = null;
 /**
  * Opens a menu under `anchor`. items: "sep", { header }, or
  * { icon, label, sub?, checked?, toggle?: boolean, onClick, keepOpen? }.
+ * Long menus scroll; `search` adds a filter box (label + sub) on top.
  * Closes on outside click, Esc, scroll or resize.
  */
-export function openMenu(anchor, items, { onClose } = {}) {
+export function openMenu(anchor, items, { onClose, search } = {}) {
   closeOpenMenu?.();
   const menu = el("div", "menu");
   menu.setAttribute("role", "menu");
+  const list = el("div", "menu-list");
+  let input = null;
+  if (search) {
+    input = el("input", "menu-search");
+    input.type = "search";
+    input.placeholder = typeof search === "string" ? search : "Search";
+    input.setAttribute("aria-label", input.placeholder);
+    menu.append(input);
+  }
+  menu.append(list);
+  const empty = el("div", "menu-empty", "No matches");
+  empty.hidden = true;
   for (const it of items) {
     if (it === "sep") {
-      menu.append(el("div", "menu-sep"));
+      list.append(el("div", "menu-sep"));
       continue;
     }
     if (it.header) {
-      menu.append(el("div", "menu-label", esc(it.header)));
+      list.append(el("div", "menu-label", esc(it.header)));
       continue;
     }
     const b = el("button", "menu-item");
     b.type = "button";
     b.setAttribute("role", it.toggle !== undefined ? "menuitemcheckbox" : "menuitem");
     b.innerHTML = `${icon(it.icon)}<span>${esc(it.label)}${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ""}</span>`;
-    if (it.checked) b.insertAdjacentHTML("beforeend", `<span style="margin-left:auto;color:var(--accent-ink)">${icon("check")}</span>`);
+    if (it.checked) {
+      b.classList.add("is-checked");
+      b.insertAdjacentHTML("beforeend", `<span style="margin-left:auto;color:var(--accent-ink)">${icon("check")}</span>`);
+    }
     if (it.toggle !== undefined) {
       const sw = el("span", `switch${it.toggle ? " on" : ""}`);
       b.setAttribute("aria-checked", String(it.toggle));
@@ -162,21 +178,43 @@ export function openMenu(anchor, items, { onClose } = {}) {
       }
       if (!it.keepOpen) close();
     };
-    menu.append(b);
+    b.dataset.find = `${it.label} ${it.sub || ""}`.toLowerCase();
+    list.append(b);
   }
+  list.append(empty);
   document.body.append(menu);
 
-  // Below the anchor, flipped up or left when it wouldn't fit.
+  // Below the anchor, or above it when there is more room there; scrolls past that height.
   const a = anchor.getBoundingClientRect();
   const m = menu.getBoundingClientRect();
-  let top = a.bottom + 6;
-  if (top + m.height > innerHeight - 8) top = Math.max(8, a.top - m.height - 6);
+  const below = innerHeight - a.bottom - 14;
+  const above = a.top - 14;
+  if (m.height > below && above > below) {
+    menu.style.bottom = `${innerHeight - a.top + 6}px`;
+    menu.style.maxHeight = `${above}px`;
+  } else {
+    menu.style.top = `${a.bottom + 6}px`;
+    menu.style.maxHeight = `${below}px`;
+  }
   let left = a.left;
   if (left + m.width > innerWidth - 8) left = Math.max(8, a.right - m.width);
-  menu.style.top = `${top}px`;
   menu.style.left = `${left}px`;
+  if (search) menu.style.width = `${m.width}px`; // keep the width steady while filtering
   anchor.setAttribute("aria-expanded", "true");
-  menu.querySelector(".menu-item")?.focus({ preventScroll: true });
+  const visible = () => [...list.querySelectorAll(".menu-item:not([hidden])")];
+  if (input) {
+    input.oninput = () => {
+      const q = input.value.trim().toLowerCase();
+      for (const b of list.querySelectorAll(".menu-item")) b.hidden = !!q && !b.dataset.find.includes(q);
+      for (const h of list.querySelectorAll(".menu-label, .menu-sep")) h.hidden = !!q;
+      empty.hidden = visible().length > 0;
+      list.scrollTop = 0;
+    };
+    input.focus({ preventScroll: true });
+  } else {
+    list.querySelector(".menu-item")?.focus({ preventScroll: true });
+  }
+  list.querySelector(".menu-item.is-checked")?.scrollIntoView({ block: "nearest" });
 
   const onDown = (e) => {
     if (!menu.contains(e.target) && !anchor.contains(e.target)) close();
@@ -188,9 +226,14 @@ export function openMenu(anchor, items, { onClose } = {}) {
       anchor.focus();
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      const all = [...menu.querySelectorAll(".menu-item")];
+      const all = visible();
       const i = all.indexOf(document.activeElement);
+      if (input && e.key === "ArrowUp" && i <= 0) return input.focus();
+      if (i === -1) return all[e.key === "ArrowDown" ? 0 : all.length - 1]?.focus();
       all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length]?.focus();
+    } else if (e.key === "Enter" && input && document.activeElement === input) {
+      e.preventDefault();
+      visible()[0]?.click();
     }
   };
   const onScroll = (e) => {
