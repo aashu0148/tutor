@@ -1,0 +1,13 @@
+{
+  "name": "tutor",
+  "version": "0.1.0",
+  "description": "Ask any of your codebases questions and get short, plain-English answers.",
+  "type": "module",
+  "private": true,
+  "bin": { "tutor": "bin/tutor" },
+  "scripts": {
+    "test": "node --test test/",
+    "start": "node src/server.ts"
+  },
+  "engines": { "node": ">=23.6" }
+}

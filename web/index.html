@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tutor</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%235b5bd6'/><path d='M10 12h12M16 12v11' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>" />
+  <script>
+    // Set the theme before the first paint so there's no flash.
+    (() => {
+      const pref = localStorage.getItem("tutorTheme") || "system";
+      const dark = pref === "dark" || (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <span>tutor</span>
+      </div>
+      <div class="side-label">Projects</div>
+      <nav id="projects" class="projects" aria-label="Projects"></nav>
+      <div class="side-foot">
+        <span class="side-hint">Add a repo: run <code>tutor</code> inside it.</span>
+      </div>
+    </aside>
+    <div class="side-scrim" id="side-scrim"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn only-narrow" id="btn-side" data-icon="sidebar" type="button" aria-label="Projects" title="Projects"></button>
+        <div class="title-wrap" id="title-wrap" hidden>
+          <h1 id="project-name"></h1>
+          <button class="wt-btn" id="btn-wt" type="button" title="Switch worktree" aria-label="Switch worktree" hidden></button>
+          <span id="notes-pill" class="pill"></span>
+        </div>
+        <div class="grow"></div>
+        <div class="actions">
+          <button class="icon-btn" id="btn-new" data-icon="newChat" type="button" aria-label="New chat" title="New chat" hidden></button>
+          <button class="icon-btn" id="btn-rescan" data-icon="refresh" type="button" aria-label="Refresh notes" title="Refresh notes" hidden></button>
+          <button class="icon-btn" id="btn-rules" data-icon="book" type="button" aria-label="Rules & memory" title="Rules & memory"></button>
+          <button class="icon-btn" id="btn-theme" type="button" aria-label="Theme" title="Theme"></button>
+        </div>
+      </header>
+
+      <div class="scroll" id="chat">
+        <div class="column">
+          <div id="banner" class="banner" hidden></div>
+
+          <section id="welcome" class="welcome">
+            <div class="hero-mark" data-icon="folder" aria-hidden="true"></div>
+            <h2>Pick a project</h2>
+            <p>Run <code>tutor</code> in any git repo to add it here.</p>
+          </section>
+
+          <section id="build-card" class="build-card" hidden></section>
+
+          <div id="messages" class="messages"></div>
+        </div>
+      </div>
+
+      <div class="composer-wrap" id="composer-wrap" hidden>
+        <form id="composer" class="composer">
+          <div id="attachments" class="attachments" hidden></div>
+          <div class="composer-row">
+            <button class="icon-btn" id="btn-attach" data-icon="paperclip" type="button" aria-label="Attach images" title="Attach images"></button>
+            <input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden />
+            <textarea id="input" rows="1" placeholder="Ask about this codebase…" autocomplete="off" aria-label="Your question"></textarea>
+            <button type="submit" id="send" class="send" aria-label="Send" title="Send"></button>
+          </div>
+        </form>
+        <p class="composer-hint">Enter to send · Shift+Enter for a new line · paste or drop images</p>
+      </div>
+
+      <div class="drop-overlay" id="drop-overlay" hidden>
+        <div class="drop-card"><span data-icon="image"></span>Drop images to attach</div>
+      </div>
+    </main>
+  </div>
+
+  <div class="backdrop" id="drawer-backdrop" hidden></div>
+  <aside id="drawer" class="drawer" hidden aria-label="Rules and memory">
+    <div class="drawer-head">
+      <h2>Rules &amp; memory</h2>
+      <button class="icon-btn" id="drawer-close" data-icon="x" type="button" aria-label="Close" title="Close (Esc)"></button>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Memory files">
+      <button class="tab" role="tab" type="button" data-mem="mem-project-rules" title="How tutor talks and explains in this project">Project rules</button>
+      <button class="tab" role="tab" type="button" data-mem="mem-project-facts" title="Things that are true about this codebase; trusted over the notes">Project facts</button>
+      <button class="tab" role="tab" type="button" data-mem="mem-global-rules" title="How tutor talks in every project; project rules win when they clash">Global rules</button>
+    </div>
+    <p class="drawer-hint" id="mem-hint"></p>
+    <div class="mem-editors">
+      <textarea id="mem-project-rules" aria-label="Project rules" placeholder="- e.g. explain with examples from the checkout flow" hidden></textarea>
+      <textarea id="mem-project-facts" aria-label="Project facts" placeholder="- e.g. refunds always go through the ledger service" hidden></textarea>
+      <textarea id="mem-global-rules" aria-label="Global rules" placeholder="- e.g. keep answers to two sentences" hidden></textarea>
+    </div>
+    <div class="drawer-foot">
+      <span id="mem-status" class="muted"></span>
+      <button id="mem-save" class="btn primary" type="button" title="Save changes in every tab (⌘S)">Save</button>
+    </div>
+  </aside>
+
+  <div class="lightbox" id="lightbox" hidden><img id="lightbox-img" alt="" /></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
