@@ -1,6 +1,8 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { userContent, type ImageInput } from "./images.ts";
+import { CodexProc, pickAgent } from "./codex.ts";
+import { askTurn } from "./turn.ts";
 
 /**
  * Talks to Claude through the user's own `claude` CLI (their subscription).
@@ -128,26 +130,7 @@ export class ClaudeProc extends EventEmitter {
 
   /** Sends a turn and resolves with its final text. */
   ask(text: string, timeoutMs = 0, images: ImageInput[] = []): Promise<TurnResult> {
-    return new Promise((resolve) => {
-      let timer: NodeJS.Timeout | undefined;
-      const done = (r: TurnResult) => {
-        if (timer) clearTimeout(timer);
-        this.off("result", done);
-        resolve(r);
-      };
-      this.on("result", done);
-      if (timeoutMs) {
-        timer = setTimeout(() => {
-          this.kill();
-          done({ text: `timed out after ${Math.round(timeoutMs / 1000)}s`, isError: true });
-        }, timeoutMs);
-      }
-      try {
-        this.send(text, images);
-      } catch (err) {
-        done({ text: (err as Error).message, isError: true });
-      }
-    });
+    return askTurn(this, text, timeoutMs, images);
   }
 
   kill(): void {
@@ -155,13 +138,20 @@ export class ClaudeProc extends EventEmitter {
   }
 }
 
+export type AgentProc = ClaudeProc | CodexProc;
+
+/** Starts a model process on whichever CLI is installed: claude first, else codex. */
+export function startProc(opts: ProcOptions): AgentProc {
+  return pickAgent() === "codex" ? new CodexProc(opts) : new ClaudeProc(opts);
+}
+
 /** Spawns a process for a single question and returns its answer. Throws on error. */
 export async function runOnce(o: ProcOptions & { prompt: string; timeoutMs: number; onTool?: (t: ToolUse) => void }): Promise<string> {
-  const proc = new ClaudeProc(o);
+  const proc = startProc(o);
   if (o.onTool) proc.on("tool", o.onTool);
   try {
     const r = await proc.ask(o.prompt, o.timeoutMs);
-    if (r.isError) throw new Error(r.text || "claude failed");
+    if (r.isError) throw new Error(r.text || "model call failed");
     return r.text;
   } finally {
     proc.kill();

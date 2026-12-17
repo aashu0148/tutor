@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { relative } from "node:path";
-import { ClaudeProc, type ToolUse } from "./claude.ts";
+import { startProc, type AgentProc, type ToolUse } from "./claude.ts";
 import { defaultImageQuestion, type ImageInput } from "./images.ts";
 import { MarkerFilter, type Marker } from "./markers.ts";
 import { memoryBlock, onMemoryChange, updateMemory, type MemoryChange } from "./memory.ts";
@@ -38,9 +38,9 @@ export class Session {
   transcript: Message[] = [];
   lastUsed = Date.now();
   busy = false;
-  private chat?: ClaudeProc;
+  private chat?: AgentProc;
   private notes?: NotesForPrompt;
-  private spare?: ClaudeProc;
+  private spare?: AgentProc;
   private pending: string[] = [];
 
   constructor(project: Checkout) {
@@ -65,7 +65,7 @@ export class Session {
   private spawnChat(): void {
     const ready = notesReady(this.project);
     this.notes = ready ? notesForPrompt(this.project) : undefined;
-    this.chat = new ClaudeProc({
+    this.chat = startProc({
       cwd: this.project.dir,
       systemPrompt: chatSystemPrompt({
         projectName: this.project.name,
@@ -78,8 +78,8 @@ export class Session {
     });
   }
 
-  private spawnChecker(): ClaudeProc {
-    return new ClaudeProc({
+  private spawnChecker(): AgentProc {
+    return startProc({
       cwd: this.project.dir,
       codeTools: true,
       systemPrompt: checkSystemPrompt({ projectName: this.project.name, branch: this.project.branch, ...memoryBlock(this.project) }),
@@ -293,6 +293,7 @@ export class Session {
     if (t.name === "Grep") return `searching for “${String(i.pattern ?? "").slice(0, 60)}”`;
     if (t.name === "Glob") return `looking for ${String(i.pattern ?? "files").slice(0, 60)}`;
     if (t.name === "Read") return `reading ${rel(i.file_path).slice(0, 80)}`;
+    if (t.name === "Bash") return `running ${String(i.command ?? "").slice(0, 60)}`;
     return t.name.toLowerCase();
   }
 }

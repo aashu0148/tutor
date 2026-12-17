@@ -7,11 +7,11 @@ Ask any of your codebases questions and get short, plain-English answers, like a
 - When the notes aren't enough, tutor says "let me double-check" and searches the real code.
 - Feedback ("too long", "that's wrong…", "from now on…") is remembered per project or everywhere.
 
-It runs on your own Claude subscription through the `claude` CLI.
+It runs on your own subscription through the `claude` CLI, or the `codex` CLI when Claude isn't installed.
 
 ## Install
 
-Needs Node 23.6+ (runs TypeScript directly, no build) and Claude Code (`claude`) logged in.
+Needs Node 23.6+ (runs TypeScript directly, no build) and Claude Code (`claude`) or Codex (`codex`) logged in.
 
 ```bash
 npm link        # puts `tutor` on your PATH (undo: npm unlink -g tutor)
@@ -45,7 +45,8 @@ To keep the server always running, install it as a login item: `./service.sh ins
 |---|---|
 | `TUTOR_PORT` | `7337` |
 | `TUTOR_HOME` | `~/.tutor` |
-| `TUTOR_MODEL` | `claude-opus-5-5` |
+| `TUTOR_MODEL` | `claude-opus-5-5` (Claude only; Codex uses its own default) |
+| `TUTOR_AGENT` | `claude` if installed, else `codex`; set to force one |
 | `TUTOR_NO_OPEN` | open the browser unless `1` |
 
 ## Develop
